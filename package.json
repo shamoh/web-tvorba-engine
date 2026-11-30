@@ -20,7 +20,7 @@
     "demo:build": "node scripts/demo.mjs && SITE_DIR=.demo/site astro build",
     "straighten": "node scripts/straighten.mjs",
     "favicons": "node --env-file-if-exists=.env scripts/favicons.mjs",
-    "app-screenshots": "node scripts/app-screenshots.mjs",
+    "app-screenshots": "node --env-file-if-exists=.env scripts/app-screenshots.mjs",
     "game-overview": "node --env-file-if-exists=.env scripts/game-overview.mjs",
     "game-export": "node --env-file-if-exists=.env scripts/game-export.mjs",
     "prototypes": "node --env-file-if-exists=.env scripts/prototypes.mjs"

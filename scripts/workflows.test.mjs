@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -55,4 +56,21 @@ test('engine-update.yml: the updater runs the engine at main (never a version it
     ['site', '${{ secrets.UPDATE_TOKEN }}', '.github/workflows'],
     ['content', '${{ secrets.UPDATE_TOKEN }}', '.github/workflows'],
   ]);
+});
+
+// The step is run for real with stand-ins for the preview server and for npm: `failures` = how many tries fail.
+function takeScreenshots(script, failures) {
+  const stubs = `npx() { :; }\ncurl() { :; }\nn=0\nnpm() { n=$((n+1)); echo "try $n"; [ "$n" -gt ${failures} ]; }\n`;
+  const run = spawnSync('bash', ['-e', '-c', `${stubs}${script}`], { encoding: 'utf8', env: { PATH: process.env.PATH, GITHUB_WORKSPACE: '/tmp' } });
+  return { ok: run.status === 0, tries: (run.stdout.match(/^try \d/gm) ?? []).length, warned: run.stdout.includes('::warning::') };
+}
+
+test('screenshots of the install dialog: a failed try is repeated once, a second failure fails the step (nothing is cached)', async () => {
+  for (const name of ['site-deploy.yml', 'demo-pages.yml']) {
+    const step = stepsOf(await workflow(name)).find((s) => s.name === 'Take the screenshots of this week');
+    assert.deepEqual(takeScreenshots(step.run, 0), { ok: true, tries: 1, warned: false }, name);
+    assert.deepEqual(takeScreenshots(step.run, 1), { ok: true, tries: 2, warned: true }, name);
+    assert.deepEqual(takeScreenshots(step.run, 2), { ok: false, tries: 2, warned: true }, name);
+    assert.equal(step['continue-on-error'], true, name);
+  }
 });

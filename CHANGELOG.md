@@ -10,6 +10,13 @@ Značky: **Nové** = nová vlastnost, **Změna** = jinak než dřív, **Konec** 
 
 ---
 
+## 2026-11-30
+
+- **Změna** Snímky pro instalaci aplikace: na start Chrome se čeká 60 s (dřív 10 s, na GitHubu nestačilo), chyba uvede
+  důvod a výpis Chrome a po neúspěchu se Chrome ukončí. Neúspěšné focení nasazení jednou zopakuje. Týdenní kontrola u chybějících snímků radí podívat se na krok
+  focení v nasazení webu místo `npm run images`.
+- **Změna** `npm run app-screenshots` si lokálně načte `.env` jako ostatní příkazy (dřív skončil chybou o `SITE_DIR`).
+
 ## 2026-11-25
 
 - **Nové** Volitelné funkce webu: `features:` v `site.config.yaml` (`game`, `cinema`, `favorites`, `pinterest`, `instagram`,

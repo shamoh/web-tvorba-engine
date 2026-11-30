@@ -3,6 +3,7 @@
 // in src, srcset, href and content (og:image) of the pages. `fetchFn` is injected: fetch for the deployed site
 // (weekly health check, scripts/check-health.mjs), distFetch for a build in dist/ (npm run check:images).
 
+import { APP_SCREENSHOTS } from './favicons.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { sitemapUrls } from './sitemap.mjs';
@@ -177,7 +178,14 @@ export function evaluateSiteImages(result, { limit = 10 } = {}) {
     problems.push(...result.brokenPages.slice(0, limit).map((p) => `- ${path(p.page)} (HTTP ${p.status})`));
   }
   if (problems.length) {
-    problems.push('Nejspíš se nasadil web bez obrázků nebo pipeline nějaké smazala; spusť `npm run images` a zkontroluj pull request.');
+    // the screenshots of the install dialog are not made by the pipeline: the deploy takes them (site-deploy.yml)
+    const isScreenshot = (m) => APP_SCREENSHOTS.some((s) => path(m.image).endsWith(`/${s.file}`));
+    if (result.brokenPages.length || result.missing.some((m) => !isScreenshot(m))) {
+      problems.push('Nejspíš se nasadil web bez obrázků nebo pipeline nějaké smazala; spusť `npm run images` a zkontroluj pull request.');
+    }
+    if (result.missing.some(isScreenshot)) {
+      problems.push('Snímky pro instalaci aplikace (`app-screenshot-…`) fotí nasazení webu: podívej se na krok „Take the screenshots of this week“ v posledním běhu nasazení a spusť ho znovu.');
+    }
     return { ok: false, message: problems.join('\n') };
   }
   const map = result.sitemap ? `, z mapy webu ${result.sitemap}` : ', bez mapy webu';

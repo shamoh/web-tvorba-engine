@@ -216,3 +216,17 @@ test('evaluateSiteImages: a missing image of the manifest or of the feed names t
   assert.match(r.message, /- \/web\/app-screenshot-home\.webp \(stránka site\.webmanifest, HTTP 404\)/);
   assert.match(r.message, /\(stránka pinterest\.xml, HTTP 404\)/);
 });
+
+test('evaluateSiteImages: the advice depends on what is missing (screenshots of the install dialog come from the deploy)', () => {
+  const shot = { image: 'https://example.com/web/app-screenshot-home.webp', page: 'site.webmanifest', status: 404 };
+  const work = { image: 'https://example.com/web/tvorba/2026/a/original.jpg', page: 'https://example.com/web/', status: 404 };
+  const message = (missing, brokenPages = []) => evaluateSiteImages({ pages: 1, images: 2, sitemap: 1, brokenPages, missing }).message;
+  assert.match(message([shot]), /Take the screenshots of this week/);
+  assert.doesNotMatch(message([shot]), /npm run images/);
+  assert.match(message([work]), /npm run images/);
+  assert.doesNotMatch(message([work]), /Take the screenshots/);
+  const both = message([shot, work]);
+  assert.match(both, /npm run images/);
+  assert.match(both, /Take the screenshots of this week/);
+  assert.match(message([shot], [{ page: 'https://example.com/web/x/', status: 500 }]), /npm run images/);
+});

@@ -2354,10 +2354,13 @@ prohlížeče, ikona, jméno „Pavla“, zkratky (viz „Ikona webu“). Všech
 - **Snímky obrazovky v manifestu** (`screenshots`, `APP_SCREENSHOTS` ve `scripts/lib/favicons.mjs`): Android a Chrome
   s nimi ukážou při instalaci bohatší dialog. Tři z telefonu (úvod, Tvorba, Detail dne; 1080 × 2400, `narrow`) a jeden
   z počítače (úvod; 1920 × 1200, `wide`), soubory `app-screenshot-<jméno>.webp` vedle manifestu. **Nejsou v gitu**
-  (úvodní obraz se losuje, každý týden by přibyly nové binárky): nasazení (`.github/workflows/deploy.yml`) je po buildu
+  (úvodní obraz se losuje, každý týden by přibyly nové binárky): nasazení (`.github/workflows/site-deploy.yml`) je po buildu
   jednou týdně vyfotí z náhledu hotového webu a uloží do mezipaměti GitHub Actions pod klíčem týdne
   (`app-screenshots-<rok>-W<týden>`, `actions/cache`), každé další nasazení toho týdne je odtud jen zkopíruje do `dist/`.
-  Když focení selže, nasazení pokračuje bez nich (varování v běhu) a týdenní kontrola ohlásí chybějící obrázky manifestu.
+  Když focení selže, nasazení pokračuje bez nich (varování v běhu) a týdenní kontrola ohlásí chybějící obrázky manifestu
+  s radou podívat se na krok focení. Na start Chrome se čeká až 60 s (`scripts/lib/chrome-start.mjs`); když nenaběhne,
+  chyba v logu uvede důvod a konec výpisu Chrome. Neúspěšné focení se v témže běhu jednou zopakuje; když selže i
+  podruhé, neukládá se a zkusí ho další nasazení. Stejně to dělá ukázka enginu (`demo-pages.yml`).
   Ručně: `npm run build`, `npx astro preview` a v druhém terminálu `npm run app-screenshots -- <adresa náhledu> [--out <složka>]`
   (`scripts/app-screenshots.mjs`, výchozí `.app-screenshots/` mimo git: Chrome bez okna přes DevTools protokol, telefon jako
   v *Device toolbar*, statistiky odříznuté, „Napište mi“ skryté; jiný Chrome přes `CHROME=`, v CI bez sandboxu Chrome).

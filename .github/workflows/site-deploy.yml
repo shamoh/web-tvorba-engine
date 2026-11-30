@@ -90,7 +90,8 @@ jobs:
         run: |
           npx astro preview --host 127.0.0.1 --port 4321 > /tmp/preview.log 2>&1 &
           for _ in $(seq 60); do curl -sf http://127.0.0.1:4321/ > /dev/null && break; sleep 1; done
-          CHROME="$(command -v google-chrome)" npm run app-screenshots -- http://127.0.0.1:4321 --out "$GITHUB_WORKSPACE/.app-screenshots"
+          shoot() { CHROME="$(command -v google-chrome)" npm run app-screenshots -- http://127.0.0.1:4321 --out "$GITHUB_WORKSPACE/.app-screenshots"; }
+          shoot || { echo "::warning::The screenshots failed, trying once more"; shoot; }
       - name: Keep them for the rest of the week
         if: steps.take.outcome == 'success'
         uses: actions/cache/save@v6
