@@ -23,6 +23,40 @@ test('every artifact of Pages keeps the hidden files of the site (/.well-known/)
   await fs.access(path.join(CODE_ROOT, 'src/pages/.well-known/tdmrep.json.ts'));
 });
 
+test('the test site on Pages is built weekly too: the build extends the plan of the game Detail dne (2 weeks), the health check wants 1', async () => {
+  const wf = await workflow('demo-pages.yml');
+  const crons = (wf.on?.schedule ?? []).map((s) => s.cron);
+  assert.equal(crons.length, 1, 'one weekly schedule');
+  const [minute, hour, dayOfMonth, month, dayOfWeek] = crons[0].split(' ');
+  assert.deepEqual([dayOfMonth, month], ['*', '*'], 'every week');
+  assert.match(dayOfWeek, /^[0-6]$/, 'one day of the week');
+  // the plan is checked against weekly runs (GAME_PLAN_MIN_DAYS = PLAN_HORIZON - PLAN_RUN_INTERVAL)
+  const { PLAN_RUN_INTERVAL } = await import('./lib/detail-game.mjs');
+  assert.equal(PLAN_RUN_INTERVAL, 7, 'a weekly schedule');
+  // on Sunday after the dry run (05:23 UTC), so the health check on Monday sees a fresh plan
+  assert.equal(dayOfWeek, '0');
+  assert.ok(Number(hour) * 60 + Number(minute) > 5 * 60 + 23, 'after the dry run');
+  assert.ok(wf.on?.push && 'workflow_dispatch' in wf.on, 'still on a push to main and by hand');
+});
+
+test('the runs that extend the plan of the game come the day before the weekly health check: one missed run is reported at once', async () => {
+  // the wrappers of a new site (docs/novy-web.md): "Zpracování obsahu" and "Kontrola automatiky"
+  const guide = await fs.readFile(path.join(CODE_ROOT, 'docs/novy-web.md'), 'utf8');
+  const wrappers = [...guide.matchAll(/```yaml\n([\s\S]*?)```/g)].map(([, text]) => YAML.parse(text)).filter((wf) => wf?.on?.schedule);
+  const cronOf = (name) => {
+    const found = wrappers.filter((wf) => wf.name === name);
+    assert.equal(found.length, 1, name);
+    return found[0].on.schedule[0].cron.split(' ');
+  };
+  const dayOf = (cron) => Number(cron[4]);
+  const check = cronOf('Kontrola automatiky');
+  const runs = { 'Zpracování obsahu': cronOf('Zpracování obsahu'), 'demo-pages.yml': (await workflow('demo-pages.yml')).on.schedule[0].cron.split(' ') };
+  for (const [name, cron] of Object.entries(runs)) {
+    assert.deepEqual([cron[2], cron[3]], ['*', '*'], `${name}: weekly`);
+    assert.equal(dayOf(cron), (dayOf(check) + 6) % 7, `${name}: the day before the health check`);
+  }
+});
+
 test('the shared workflows are workflow_call with a required engine-ref and check the engine out in that version', async () => {
   for (const name of SHARED) {
     const wf = await workflow(name);

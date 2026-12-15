@@ -722,7 +722,7 @@ stránka je `src/pages/_detail-dne/index.astro`, hra v prohlížeči `src/lib/de
 - **Plán dnů** (složka `game/detail-dne/` v tomto repu, `scripts/lib/game-plan.mjs`, logika `extendPlan` v `scripts/lib/detail-game.mjs`):
   den = počet dní od `GAME_EPOCH` podle data v telefonu hráče (`gameDay`). Každý plný běh `npm run images` (a `npm run demo` do
   `.demo/site/game/`) plán prodlouží: dny do zítřka (`PLAN_LOCKED`, pražský čas `pragueDate`) zůstanou, jak jsou, dny po nich až
-  na 14 dní dopředu (`PLAN_HORIZON`) se naplánují znovu z děl, která jsou na webu teď. Odehraný den se tedy už nikdy nezmění (ani
+  na 14 dní dopředu (`PLAN_HORIZON` = dva týdenní intervaly běhů `PLAN_RUN_INTERVAL`) se naplánují znovu z děl, která jsou na webu teď. Odehraný den se tedy už nikdy nezmění (ani
   v archivu, ani pro dva různé hráče) a nové dílo je ve hře do dvou dnů od zveřejnění. Den, který v plánu chybí (první běh, výpadek
   automatiky), se do plánu zapíše tak, jak ho hra do té doby počítala (`dailyPuzzles`), takže přechod na plán nic nezměnil.
   - **Soubory:** `game/detail-dne/<rok>.json` = dny toho roku (`{ version, year, days }`, `planYearText`, rok podle data dne,
@@ -810,8 +810,8 @@ stránka je `src/pages/_detail-dne/index.astro`, hra v prohlížeči `src/lib/de
     archivního roku (`?den=`, dlaždice archivu) si stránka před zobrazením jednou dočte z jeho souboru (`ensureDay`,
     `mergePlanDays`); bez něj ho spočítá postaru. Kola, která hráč rozehrál, mají dál svou uloženou hádanku (viz *Postup hráče*).
     „Diagnostika“ píše „z plánu dnů, detail #n“.
-  - **Automatika:** plán jde s aktualizací obsahu do pull requestu (`OUTPUT_PATHS`); workflow obsahového repa běží navíc každé
-    pondělí samo, takže plán nedojde, ani když se obsah nemění. Když se plán nepovede, běh pipeline pokračuje (jen hláška
+  - **Automatika:** plán jde s aktualizací obsahu do pull requestu (`OUTPUT_PATHS`); workflow obsahového repa běží navíc každou
+    neděli samo (den před týdenní kontrolou), takže plán nedojde, ani když se obsah nemění. Když se plán nepovede, běh pipeline pokračuje (jen hláška
     `! Detail dne: …`) a hra počítá postaru.
   - **Hlídá ho** týdenní kontrola (`evaluateGamePlan`): plán na nasazeném webu musí sahat aspoň 7 dní dopředu.
   - Vyzkoušet: `npm run demo` (plán v `.demo/site/game/detail-dne/`), `npm run demo:build`, `/detail-dne/` a v „Diagnostika“ řádek
@@ -2714,6 +2714,11 @@ nepovinný), `CHECK_TOKEN` (spotřeba minut Actions a nastavení rep, nepovinný
 - že token funguje a nevyprší do 14 dní (`--days`),
 - že poslední dokončený běh zpracování obsahu neselhal (selhání opravené pozdějším během jen zmíní),
 - že poslední „Zkušební běh zpracování“ (níže) neselhal,
+- že GitHub nevypne plánované běhy enginu (`evaluateEngineActivity`): engine je veřejný a GitHub ve veřejném repu po 60 dnech
+  bez aktivity (`SCHEDULE_IDLE_DAYS`) vypne jeho plánované workflow (nedělní ukázku na Pages a zkušební běh; ukázce pak za
+  dva týdny dojde plán hry). Selže od 46 dní bez commitu v `main` (`ENGINE_IDLE_WARN_DAYS`, tedy dvě týdenní kontroly předem;
+  `engine-necinny`, stačí jakýkoli commit) a když je některé workflow enginu ve stavu `disabled_inactivity`
+  (`planovane-behy-vypnute`, zapnout v *Actions → workflow → Enable workflow*). Čte veřejné API enginu bez tokenu.
 - že se poslední commit v `main` tohoto repa nasadil,
 - že pull request `content/update` není otevřený déle než den (`--pr-days`, výchozí 1): slučuje se sám (auto-merge),
   takže otevřený déle = zaseknutý (neprošla „Kontrola kódu“ nebo auto-merge není zapnutý),
@@ -2772,9 +2777,11 @@ nepovinný), `CHECK_TOKEN` (spotřeba minut Actions a nastavení rep, nepovinný
 - že `CHECK_TOKEN` funguje a nevyprší do 14 dní (`evaluateCheckToken`, `--days`; kódy `kontrolni-token-neplatny`,
   `kontrolni-token-nedostupny`, `kontrolni-token-vyprsi`). Token je nepovinný: bez něj je to jen informace, kontrola neselže.
 - že plán dnů hry Detail dne na nasazeném webu (`/detail-dne/data.json`, `plan.days`) sahá aspoň 7 dní dopředu
-  (`evaluateGamePlan`, `GAME_PLAN_MIN_DAYS`, den v Praze): pipeline ho každé pondělí prodlouží na 14 dní, kratší plán znamená, že
+  (`evaluateGamePlan`, `GAME_PLAN_MIN_DAYS` = `PLAN_HORIZON` − `PLAN_RUN_INTERVAL`, tedy co z plánu zbude těsně před dalším
+  plánovaným během; den v Praze): pipeline ho každou neděli prodlouží na 14 dní, kratší plán znamená, že
   „Zpracování obsahu“ neběží nebo se jeho pull requesty neslučují (`plan-hry-dochazi`); web bez plánu `plan-hry-chybi`, web bez
-  hry (404) se nekontroluje.
+  hry (404) se nekontroluje. Ukázce enginu (`--demo-url`) plán prodlouží každé sestavení „Ukázky na GitHub Pages“ (i každou
+  neděli), hláška proto radí zkontrolovat její běhy (`demoGamePlanFix`), ne „Zpracování obsahu“ webu.
 - verze enginu (`evaluateEngineVersions`, `scripts/lib/engine-version.mjs`): workflow repa webu a obsahového repa mají
   stejnou verzi a je to nejnovější bezpečná; repo pozadu smí na svůj pull request `engine/update` čekat
   `VERSION_LAG_DAYS` (3) dny, jinak `[engine-verze-ruzne]` (různé verze) nebo `[engine-zastaraly]` (obě pozadu bez
@@ -2796,7 +2803,7 @@ skript skončí kódem 1. Kódy neúspěšných kontrol (i problémů, které vy
 a jako výstup kroku `codes` (`[token-vyprsi] [obrazky-chybi]`): workflow obsahového repa je dá na konec titulku issue,
 aby šly e-maily filtrovat podle kódu. Každá neúspěšná kontrola končí první řádek své hlášky kódem ze stejného registru jako hlášky
 pipeline (`scripts/lib/codes.mjs`, úroveň `health`): `token-chybi`, `token-neplatny`, `token-nedostupny`,
-`token-vyprsi`, `kontrolni-token-neplatny`, `kontrolni-token-nedostupny`, `kontrolni-token-vyprsi`, `beh-selhal`, `zkusebni-beh-selhal`, `nasazeni-selhalo`, `nasazeni-chybi`, `aktualizace-ceka`,
+`token-vyprsi`, `kontrolni-token-neplatny`, `kontrolni-token-nedostupny`, `kontrolni-token-vyprsi`, `beh-selhal`, `zkusebni-beh-selhal`, `engine-necinny`, `planovane-behy-vypnute`, `nasazeni-selhalo`, `nasazeni-chybi`, `aktualizace-ceka`,
 `neznamy-atribut`, `nova-technika`, `preklad-chybi`, `obrazky-chybi`, `stranky-nedostupne`, `plan-hry-dochazi`, `plan-hry-chybi`, `rozbory-hry-velke`, `blizi-se-limit`, `dochazeji-minuty`, `nastaveni-se-zmenilo`,
 `placene-minuty`, `nacteni-selhalo` (API nebo obsah se
 nepodařilo načíst). Problémy textů stránek mají kód každý (`titulek-chybi`, `stejny-titulek`, `popis-stranky-chybi`,
@@ -2816,7 +2823,7 @@ enginu do `engine/`, `npm ci` v enginu, na `main` obrázky webu `promote` + `unp
 (sdílená)“: `scripts/check-health.mjs` s popisy obsahu, issue s kódy problémů). Vstupy: `site-repository` (vlastník/jméno
 repa webu), u kontroly `demo-url` (adresa nasazené ukázky, prázdné = bez ní); secrety `SITE_TOKEN` (token zpracování obsahu
 pro repo webu), u kontroly nepovinný `CHECK_TOKEN`. Spouštěče, souběh běhů a oprávnění má obálka; kontext `github` je její
-(repo, větev, běh, token pro issue). Týdenní kontrola hlídá i zkušební běh a velikost enginu (`ENGINE_REPOSITORY`).
+(repo, větev, běh, token pro issue). Týdenní kontrola hlídá i zkušební běh, velikost enginu a jeho aktivitu kvůli plánovaným během (`ENGINE_REPOSITORY`).
 Pro repo webu `.github/workflows/site-check.yml` („Kontrola kódu webu (sdílená)“: testy enginu, `check:site`, obrázky
 `binary.mjs unpack --dir site`, build, `check:images`, `actionlint` workflow webu; jméno povinné kontroly v rulesetu
 webu je `check / check`) a `.github/workflows/site-deploy.yml` („Nasazení webu (sdílené)“: `promote` + `unpack`, build,
@@ -2842,8 +2849,11 @@ změní soubory na místě).
 v `CHANGELOG.md`; tag se pak už nepřesouvá. Do druhého dne weby dostanou pull requesty (nebo hned ručním spuštěním
 „Nová verze enginu“ v obsahovém repu).
 
-**Ukázka na GitHub Pages** (`.github/workflows/demo-pages.yml`): při pushi do `main` a ručně postaví testovací web
-(`npm run demo:build`) a nasadí ho na `https://shamoh.github.io/web-tvorba-engine/` (`site.url` v `demo/site.config.yaml`).
+**Ukázka na GitHub Pages** (`.github/workflows/demo-pages.yml`): při pushi do `main`, každou neděli (po zkušebním běhu, den
+před týdenní kontrolou) a ručně postaví testovací web (`npm run demo:build`) a nasadí ho na
+`https://shamoh.github.io/web-tvorba-engine/` (`site.url` v `demo/site.config.yaml`). Nedělní sestavení drží plán dnů hry
+Detail dne ukázky: každé ho prodlouží na 14 dní dopředu, týdenní kontrola chce aspoň 7 (bez něj by plán po dvou týdnech
+bez pushe došel).
 Je skrytá vyhledávačům (`demo: true`), nic neměří ani neodesílá; jen artefakt Pages, nikdy commitnutá větev.
 
 **Zkušební běh zpracování** (`.github/workflows/dry-run.yml` v tomto repu): každou neděli (den před

@@ -15,7 +15,7 @@
 // line of its message with its code (scripts/lib/codes.mjs, level health), like the messages of a pipeline run.
 
 import { codesOf } from './codes.mjs';
-import { gameDate, gameDay, pragueDate } from './detail-game.mjs';
+import { PLAN_HORIZON, PLAN_RUN_INTERVAL, gameDate, gameDay, pragueDate } from './detail-game.mjs';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -136,19 +136,60 @@ Web ukazuje starší verzi.` };
   return { ok: false, message: `Poslední commit ${short} (${day(commit.date)}) se na web nenasadil, žádný úspěšný běh deploye pro něj není. [nasazeni-chybi]` };
 }
 
-/** How many days ahead the plan of the game on the site should reach at least (it is two weeks after every run). */
-export const GAME_PLAN_MIN_DAYS = 7;
+/**
+ * How many days ahead the plan of the game on the site should reach at least: what is left of it just before the next scheduled
+ * run (a run plans PLAN_HORIZON days ahead, the next comes PLAN_RUN_INTERVAL days later). Less = a scheduled run was missed,
+ * while days are still planned.
+ */
+export const GAME_PLAN_MIN_DAYS = PLAN_HORIZON - PLAN_RUN_INTERVAL;
+
+/** GitHub turns the scheduled workflows of a public repository off after this many days without activity. */
+export const SCHEDULE_IDLE_DAYS = 60;
+/** From how many days without a commit the engine is reported: two weekly checks before its schedules are turned off. */
+export const ENGINE_IDLE_WARN_DAYS = SCHEDULE_IDLE_DAYS - 2 * 7;
+
+/**
+ * The scheduled runs of the public engine (the test site on Pages and the dry run, every Sunday): GitHub turns them off after
+ * SCHEDULE_IDLE_DAYS without activity in the repository, and the plan of the game of the test site runs out two weeks later.
+ * `lastCommit`: the date of the latest commit on its main; `workflows`: its workflows ({ name, state }, the Actions API).
+ * Not ok when one was turned off for inactivity (state disabled_inactivity), or the latest commit is ENGINE_IDLE_WARN_DAYS old.
+ */
+export function evaluateEngineActivity({ lastCommit, workflows }, { now = new Date(), warnDays = ENGINE_IDLE_WARN_DAYS, engineRepo } = {}) {
+  const engine = engineRepo ? `Engine (${engineRepo.split('/').pop()})` : 'Engine';
+  const off = workflows.filter((w) => w.state === 'disabled_inactivity').map((w) => `„${w.name}“`);
+  if (off.length) {
+    return { ok: false, message: `GitHub vypnul plánované běhy enginu${engineRepo ? ` (${engineRepo.split('/').pop()})` : ''}: ${off.join(', ')}. [planovane-behy-vypnute]
+Ve veřejném repu je vypne po ${SCHEDULE_IDLE_DAYS} dnech bez aktivity. Zapni je: Actions → workflow → Enable workflow (a po běhu ukázky zkontroluj plán hry ukázky).` };
+  }
+  const idle = Math.floor((now.getTime() - new Date(lastCommit).getTime()) / DAY);
+  if (idle >= warnDays) {
+    const until = day(new Date(new Date(lastCommit).getTime() + SCHEDULE_IDLE_DAYS * DAY).toISOString());
+    return { ok: false, message: `${engine} nemá commit v main od ${day(lastCommit)} (${idle} dní). [engine-necinny]
+GitHub ve veřejném repu po ${SCHEDULE_IDLE_DAYS} dnech bez aktivity vypne plánované běhy (Ukázka na GitHub Pages, Zkušební běh zpracování), tady kolem ${until}; pak ukázce dojde plán dnů hry. Stačí do té doby jakýkoli commit do main.` };
+  }
+  const ago = idle === 0 ? 'dnes' : `před ${idle} ${idle === 1 ? 'dnem' : 'dny'}`;
+  return { ok: true, message: `${engine} má poslední commit v main ${day(lastCommit)} (${ago}), plánované běhy jsou zapnuté.` };
+}
+
+/** What to look at when the plan of the game of a site ends soon: the content runs that extend it and their pull requests. */
+export const siteGamePlanFix = (siteRepo) =>
+  `Zkontroluj poslední běhy „Zpracování obsahu“ (běží i každou neděli samo) a pull request „Obsah: aktualizace“ v repu ${shortRepo(siteRepo)}.`;
+
+/** The same for the test site of the engine (check-health.mjs --demo-url): its plan is extended by each build of demo-pages.yml. */
+export const demoGamePlanFix = (engineRepo) =>
+  `Ukázka se staví při pushi do main a každou neděli: zkontroluj poslední běhy „Ukázka na GitHub Pages“ v repu ${engineRepo ? engineRepo.split('/').pop() : 'enginu'} (Run workflow ji postaví hned).`;
 
 /**
  * `game`: the data of the game on the deployed site (/detail-dne/data.json: `epoch`, `plan.days`), or null when the site has no
- * game. Not ok when it has no planned day, or the last one is less than `minDays` after today (in Prague): the pipeline extends
- * the plan every Monday, so a plan that ends soon means the runs of "Zpracování obsahu" stopped (or their pull requests do not
- * merge). Without a plan the game still goes on, computing the days as before, but new works reshuffle its archive.
+ * game. Not ok when it has no planned day, or the last one is less than `minDays` after today (in Prague): every build of the
+ * data extends the plan two weeks ahead (the content runs of a site and the test site of the engine every Sunday), so
+ * a plan that ends soon means those runs stopped (or their pull requests do not merge); `fix` says what to look at
+ * (default `siteGamePlanFix`). Without a plan the game still goes on, computing the days as before, but new works reshuffle
+ * its archive.
  */
-export function evaluateGamePlan(game, { now = new Date(), minDays = GAME_PLAN_MIN_DAYS, siteRepo } = {}) {
+export function evaluateGamePlan(game, { now = new Date(), minDays = GAME_PLAN_MIN_DAYS, siteRepo, fix = siteGamePlanFix(siteRepo) } = {}) {
   if (game === null) return { ok: true, message: 'Plán hry Detail dne nebyl zkontrolován (web hru nemá).' };
   const days = Object.keys(game.plan?.days ?? {}).map(Number);
-  const fix = `Zkontroluj poslední běhy „Zpracování obsahu“ (běží i každé pondělí samo) a pull request „Obsah: aktualizace“ v repu ${shortRepo(siteRepo)}.`;
   if (!days.length) {
     return { ok: false, message: `Hra Detail dne na webu nemá plán dnů: hádanky počítá postaru a nové obrazy přeskládají její archiv. [plan-hry-chybi]
 ${fix}` };

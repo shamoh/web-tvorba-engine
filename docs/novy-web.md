@@ -120,7 +120,7 @@ on:
     branches: ['**']
     paths: ['tvorba/**', 'fotky/**', 'roky/**', 'stranky/**', '_index.yaml', '_cover.*']
   schedule:
-    - cron: '30 3 * * 1'   # každé pondělí: plán hry Detail dne i bez změny obsahu
+    - cron: '30 3 * * 0'   # každou neděli (den před kontrolou): plán hry Detail dne i bez změny obsahu
   workflow_dispatch:
 concurrency:
   group: content-pipeline-${{ github.ref }}

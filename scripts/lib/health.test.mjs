@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DEMO_LABEL, DRY_RUNS, GAME_ANALYSIS_LIMITS, GAME_PLAN_MIN_DAYS, MINUTE_LIMITS, SIZE_LIMITS, evaluateCheckToken, evaluateDeploy, evaluateGameAnalyses, evaluateGamePlan, evaluateMinutes, evaluatePullRequest, evaluateRuns, evaluateSettings, evaluateSizes, evaluateToken, evaluateUnknownAttributes, evaluateUnknownTechniques, evaluateUntranslatedTags, formatReport, httpFailure, labelledCheck, parseExpiration, permissionsText,
+  DEMO_LABEL, DRY_RUNS, ENGINE_IDLE_WARN_DAYS, SCHEDULE_IDLE_DAYS, demoGamePlanFix, evaluateEngineActivity, GAME_ANALYSIS_LIMITS, GAME_PLAN_MIN_DAYS, MINUTE_LIMITS, SIZE_LIMITS, evaluateCheckToken, evaluateDeploy, evaluateGameAnalyses, evaluateGamePlan, evaluateMinutes, evaluatePullRequest, evaluateRuns, evaluateSettings, evaluateSizes, evaluateToken, evaluateUnknownAttributes, evaluateUnknownTechniques, evaluateUntranslatedTags, formatReport, httpFailure, labelledCheck, parseExpiration, permissionsText,
 } from './health.mjs';
+import { PLAN_HORIZON, PLAN_RUN_INTERVAL } from './detail-game.mjs';
 
 // The repository of the site is named by site.repository of site.config.yaml; the exact texts for one repository.
 const SITE_REPO = 'shamoh/pavla';
@@ -363,6 +364,58 @@ test('evaluateGamePlan: the plan of the game on the site reaches a week ahead; n
   assert.match(evaluateGamePlan(game(18), { now, siteRepo: 'shamoh/kacka' }).message, /v repu kacka\.$/, 'the repository of the site, not a name in the code');
   assert.match(evaluateGamePlan(game(18), { now }).message, /v repu webu\.$/);
   assert.equal(evaluateGamePlan(game(18), { now: new Date('2026-11-15T23:30:00Z') }).message.includes('ještě 3 dní'), true, 'the day in Prague (already the 16th)');
+  // the test site of the engine is built by its own workflow, not by the content runs of a site
+  const demo = evaluateGamePlan(game(18), { now, fix: demoGamePlanFix('shamoh/web-tvorba-engine') });
+  assert.equal(demo.message.split('\n')[0], short.message.split('\n')[0]);
+  assert.match(demo.message, /„Ukázka na GitHub Pages“ v repu web-tvorba-engine/);
+  assert.doesNotMatch(demo.message, /Zpracování obsahu|Obsah: aktualizace/);
+  assert.match(evaluateGamePlan({ epoch: '2026-11-01', plan: { days: {} } }, { now, fix: demoGamePlanFix() }).message, /„Ukázka na GitHub Pages“ v repu enginu/);
+});
+
+test('GAME_PLAN_MIN_DAYS: weekly runs keep the plan above it, one missed run is reported while days are still left', () => {
+  // a run on day `run` plans up to run + PLAN_HORIZON (extendPlan), the next scheduled run is PLAN_RUN_INTERVAL days later
+  assert.equal(GAME_PLAN_MIN_DAYS, PLAN_HORIZON - PLAN_RUN_INTERVAL);
+  assert.ok(GAME_PLAN_MIN_DAYS > 0, 'a missed run leaves days to fix it');
+  const epoch = '2026-11-01';
+  const planOfRun = (run) => ({ epoch, plan: { days: Object.fromEntries(Array.from({ length: run + PLAN_HORIZON + 1 }, (_, d) => [d, {}])) } });
+  const onDay = (day) => new Date(Date.UTC(2026, 10, 1 + day, 10));
+  const run = 20;
+  // every check until the next run (the run of the test site on Sunday, the check on Monday; the site on Monday before it)
+  for (let check = run; check <= run + PLAN_RUN_INTERVAL; check++) {
+    assert.equal(evaluateGamePlan(planOfRun(run), { now: onDay(check) }).ok, true, `checked ${check - run} days after the run`);
+  }
+  // the next run did not come: the check the day after it reports it, with days still planned
+  const missed = evaluateGamePlan(planOfRun(run), { now: onDay(run + PLAN_RUN_INTERVAL + 1) });
+  assert.equal(missed.ok, false);
+  assert.match(missed.message, new RegExp(`ještě ${GAME_PLAN_MIN_DAYS - 1} dní`));
+});
+
+test('evaluateEngineActivity: the scheduled runs of the public engine before GitHub turns them off after 60 idle days', () => {
+  const now = new Date('2026-12-15T06:17:00Z');
+  const daysAgo = (days) => new Date(now.getTime() - days * 24 * 3600 * 1000).toISOString();
+  const workflows = [
+    { name: 'Ukázka na GitHub Pages', state: 'active' },
+    { name: 'Zkušební běh zpracování', state: 'active' },
+    { name: 'Kontrola kódu', state: 'active' },
+  ];
+  const engineRepo = 'shamoh/web-tvorba-engine';
+  // two weekly checks see it before the day GitHub turns the schedules off
+  assert.equal(SCHEDULE_IDLE_DAYS, 60);
+  assert.ok(SCHEDULE_IDLE_DAYS - ENGINE_IDLE_WARN_DAYS >= 2 * 7);
+  assert.deepEqual(evaluateEngineActivity({ lastCommit: daysAgo(3), workflows }, { now, engineRepo }), {
+    ok: true, message: 'Engine (web-tvorba-engine) má poslední commit v main 2026-12-12 (před 3 dny), plánované běhy jsou zapnuté.',
+  });
+  assert.equal(evaluateEngineActivity({ lastCommit: daysAgo(ENGINE_IDLE_WARN_DAYS - 1), workflows }, { now, engineRepo }).ok, true);
+  const idle = evaluateEngineActivity({ lastCommit: daysAgo(ENGINE_IDLE_WARN_DAYS), workflows }, { now, engineRepo });
+  assert.equal(idle.ok, false);
+  assert.match(idle.message.split('\n')[0], /^Engine \(web-tvorba-engine\) nemá commit v main od 2026-10-30 \(46 dní\)\. \[engine-necinny\]$/);
+  assert.match(idle.message, /kolem 2026-12-29/, 'the day GitHub turns them off');
+  const off = evaluateEngineActivity({ lastCommit: daysAgo(70), workflows: [{ ...workflows[0], state: 'disabled_inactivity' }, workflows[1], { ...workflows[2], state: 'disabled_manually' }] }, { now, engineRepo });
+  assert.equal(off.ok, false);
+  assert.match(off.message.split('\n')[0], /GitHub vypnul plánované běhy enginu \(web-tvorba-engine\): „Ukázka na GitHub Pages“\. \[planovane-behy-vypnute\]$/, 'only those turned off for inactivity');
+  assert.match(evaluateEngineActivity({ lastCommit: daysAgo(3), workflows }, { now }).message, /^Engine má poslední commit v main 2026-12-12 \(před 3 dny\)/, 'without a name');
+  assert.match(evaluateEngineActivity({ lastCommit: daysAgo(1), workflows }, { now }).message, /\(před 1 dnem\)/);
+  assert.match(evaluateEngineActivity({ lastCommit: now.toISOString(), workflows }, { now }).message, /2026-12-15 \(dnes\)/);
 });
 
 test('the texts naming the repository of the site, for shamoh/pavla', () => {

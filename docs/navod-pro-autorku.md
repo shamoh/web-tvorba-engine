@@ -827,7 +827,7 @@ Návštěvníci můžou napsat z formuláře na stránce Kontakt nebo z tlačít
 
 Na webu je denní hra Detail dne (`/detail-dne/`) (v menu a na úvodní stránce pod úvodním obrazem):
 každý den tři výřezy z tvých obrazů (Lehká, Střední, Těžká) a hráč hádá, ze kterého obrazu jsou. Nic se k ní nevyplňuje,
-obrazy si bere sama ze zveřejněných děl a plán dnů na dva týdny dopředu chystá automatika (každé pondělí a s každým novým obrazem).
+obrazy si bere sama ze zveřejněných děl a plán dnů na dva týdny dopředu chystá automatika (každou neděli a s každým novým obrazem).
 Náhled odkazu na hru (třeba na Facebooku) ukazuje tři výřezy z nejnovějších obrazů tvého výběru (`featured: true`).
 Na konci kola jsou všechny náhledy odkazem na stránku svého obrazu.
 

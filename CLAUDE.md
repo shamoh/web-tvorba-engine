@@ -351,8 +351,8 @@ Každá změna vlastností = záznam v `CHANGELOG.md` (dnešní den nahoře, **N
   (spouštěče, souběh, oprávnění, tokeny, `uses: …@v1` + stejné `engine-ref`); kontext `github` je volajícího (jeho repo,
   větev, issue). Žádné nejmenuje obsahové repo. Konzistenci hlídá `scripts/workflows.test.mjs`. Vlastní workflow enginu:
   `check.yml` (testy, `check:site -- demo`, `demo:build`, `check:images` testovacího webu, `check:features`, `actionlint`),
-  `demo-pages.yml` (ukázka na Pages), `dry-run.yml`.
-  Týdenní kontrola (token, selhané běhy, zkušební běh, nasazení, čekající PR, neznámé atributy, chybějící obrázky
+  `demo-pages.yml` (ukázka na Pages, i každou neděli kvůli plánu dnů hry), `dry-run.yml`.
+  Týdenní kontrola (token, selhané běhy, zkušební běh, aktivita enginu `evaluateEngineActivity` (60 dní bez commitu = GitHub vypne jeho plánované běhy), nasazení, čekající PR, neznámé atributy, chybějící obrázky
   nasazeného webu `scripts/lib/site-check.mjs`, texty a JSON-LD jeho stránek `evaluatePageTexts`, vložené skripty všech jeho stránek `evaluateInlineScripts`, velikost obou rep
   a nasazeného webu proti limitům GitHubu `evaluateSizes` (od 70 % `blizi-se-limit`), minuty Actions soukromých rep
   `evaluateMinutes` (`CHECK_TOKEN`; `dochazeji-minuty`, `placene-minuty`), první pondělí v měsíci

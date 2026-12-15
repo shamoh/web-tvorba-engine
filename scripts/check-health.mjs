@@ -8,6 +8,7 @@
 // SETTINGS_DIR (the stored exports of the settings, <repo name>.json), `--settings` compares them on any day.
 // The versions of the engine: the workflows of the site (SITE_DIR) and of the content repository (CONTENT_DIR) against
 // the newest safe tag of the engine (ENGINE_REPOSITORY) and their open pull requests engine/update.
+// The engine is public: its latest commit and the state of its workflows (GitHub turns its schedules off after 60 idle days).
 // The images and the page texts of the deployed site are checked at site.url of site.config.yaml (`--site-url <url>` overrides it,
 // e.g. a locally served build). `--demo-url <url>`: the same checks of the deployed test site (the demo of the engine on
 // GitHub Pages), its messages start with DEMO_LABEL.
@@ -28,7 +29,7 @@ import { featuresOf } from './lib/features.mjs';
 import { readSiteConfig, siteDirectory } from './lib/site-dir.mjs';
 import { siteAddress } from './lib/site-url.mjs';
 import {
-  DEMO_LABEL, DRY_RUNS, evaluateCheckToken, evaluateDeploy, evaluateGameAnalyses, evaluateGamePlan, evaluateMinutes, evaluatePullRequest, evaluateRuns, evaluateSettings, evaluateSizes, evaluateToken, evaluateUnknownAttributes, evaluateUnknownTechniques, evaluateUntranslatedTags, formatReport, httpFailure, labelledCheck,
+  DEMO_LABEL, DRY_RUNS, demoGamePlanFix, evaluateCheckToken, evaluateEngineActivity, evaluateDeploy, evaluateGameAnalyses, evaluateGamePlan, evaluateMinutes, evaluatePullRequest, evaluateRuns, evaluateSettings, evaluateSizes, evaluateToken, evaluateUnknownAttributes, evaluateUnknownTechniques, evaluateUntranslatedTags, formatReport, httpFailure, labelledCheck,
 } from './lib/health.mjs';
 
 const siteDir = siteDirectory();
@@ -95,6 +96,13 @@ const dryRun = await guarded('zkušební běhy zpracování', async () => {
   return evaluateRuns(data.workflow_runs, { days: arg('--run-days', 7), workflow: DRY_RUNS });
 });
 
+// The engine is public: GitHub turns its scheduled runs (the test site on Pages, the dry run) off after 60 days without activity.
+const engineActivity = await guarded('aktivita enginu', async () => {
+  const [latest] = await json(`/repos/${ENGINE_REPO}/commits?per_page=1`);
+  const { workflows } = await json(`/repos/${ENGINE_REPO}/actions/workflows?per_page=100`);
+  return evaluateEngineActivity({ lastCommit: latest.commit.committer.date, workflows }, { engineRepo: ENGINE_REPO });
+});
+
 const deploy = await guarded('stav nasazení webu', async () => {
   const head = await json(`/repos/${SITE_REPO}/commits/main`);
   const data = await json(`/repos/${SITE_REPO}/actions/workflows/deploy.yml/runs?branch=main&per_page=30`);
@@ -144,8 +152,11 @@ const translations = process.env.CONTENT_DIR
   }), { siteRepo: SITE_REPO }))
   : evaluateUntranslatedTags(null);
 
-/** The checks of a deployed site at `siteUrl` (in this order in the report): images, page texts, inline scripts, plan of the game. */
-async function deployedSiteChecks(siteUrl) {
+/**
+ * The checks of a deployed site at `siteUrl` (in this order in the report): images, page texts, inline scripts, plan of the game.
+ * `gamePlanFix`: what to look at when its plan of the game ends soon (evaluateGamePlan; default: the content runs of the site).
+ */
+async function deployedSiteChecks(siteUrl, { gamePlanFix } = {}) {
   // Every image the pages of the deployed site refer to exists (a deploy without images, a pipeline that removed some).
   let site = null;
   const siteImages = await guarded('obrázky webu', async () => {
@@ -164,14 +175,14 @@ async function deployedSiteChecks(siteUrl) {
     const res = await fetch(siteAddress(siteUrl, 'detail-dne/data.json'));
     if (res.status === 404) return evaluateGamePlan(null);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return evaluateGamePlan(await res.json(), { siteRepo: SITE_REPO });
+    return evaluateGamePlan(await res.json(), { siteRepo: SITE_REPO, fix: gamePlanFix });
   });
 
   return [siteImages, pageTexts, inlineScripts, gamePlan];
 }
 const siteChecks = await deployedSiteChecks(textArg('--site-url') ?? config.site.url);
 // the deployed test site, once the engine has it on GitHub Pages (the workflow passes its address)
-const demoChecks = textArg('--demo-url') ? (await deployedSiteChecks(textArg('--demo-url'))).map((c) => labelledCheck(c, DEMO_LABEL)) : [];
+const demoChecks = textArg('--demo-url') ? (await deployedSiteChecks(textArg('--demo-url'), { gamePlanFix: demoGamePlanFix(ENGINE_REPO) })).map((c) => labelledCheck(c, DEMO_LABEL)) : [];
 
 // The kept analyses of the pictures of the game (game/detail-dne/analysis/ on main of the public repository of the site, not in
 // the sparse checkout): their sizes from the tree of main.
@@ -237,7 +248,7 @@ const settings = !monthly ? evaluateSettings(null, { reason: 'jen první ponděl
       return evaluateSettings(results, { siteRepo: SITE_REPO });
     });
 
-const report = formatReport(token, checkTokenState, runs, dryRun, deploy, pr, engineVersions, unknown, techniques, translations, ...siteChecks, ...demoChecks, gameAnalyses, sizes, minutes, settings);
+const report = formatReport(token, checkTokenState, runs, dryRun, engineActivity, deploy, pr, engineVersions, unknown, techniques, translations, ...siteChecks, ...demoChecks, gameAnalyses, sizes, minutes, settings);
 console.log(report.text);
 if (process.env.GITHUB_STEP_SUMMARY) await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, report.text);
 // codes: "[token-vyprsi] [obrazky-chybi]" for the title of the issue (e-mails filtered by code)

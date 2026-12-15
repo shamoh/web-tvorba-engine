@@ -1260,8 +1260,16 @@ export function gameShareText({ label, level, misses, solved, guesses = 4, perfe
 // never changes, so new works never reshuffle what players have seen; the days after it are planned again by each run, so a new
 // work is in the game within two days. Without a planned day the game computes it as before (dailyPuzzles).
 
-/** How many days ahead the plan reaches (a spare, should the pipeline not run for a while). */
-export const PLAN_HORIZON = 14;
+/**
+ * The days between the scheduled runs that extend the plan: weekly, the day before the weekly health check (the content runs
+ * of a site and the test site of the engine, demo-pages.yml, every Sunday; the check on Monday).
+ */
+export const PLAN_RUN_INTERVAL = 7;
+/**
+ * How many days ahead the plan reaches: two intervals of the runs, so the plan outlives one missed run by a week (the weekly
+ * health check reports it in time, GAME_PLAN_MIN_DAYS of scripts/lib/health.mjs).
+ */
+export const PLAN_HORIZON = 2 * PLAN_RUN_INTERVAL;
 /** How many days after today are locked as well (tomorrow may already be today somewhere, or in a page loaded late). */
 export const PLAN_LOCKED = 1;
 /** The days before the same work comes again (any level), while there are enough works. */

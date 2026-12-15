@@ -10,6 +10,18 @@ Značky: **Nové** = nová vlastnost, **Změna** = jinak než dřív, **Konec** 
 
 ---
 
+## 2026-12-15
+
+- **Změna** Ukázka na GitHub Pages se staví i každou neděli (dřív jen při pushi do `main` a ručně): její plán dnů hry
+  Detail dne po dvou týdnech bez pushe došel a týdenní kontrola hlásila `plan-hry-dochazi`. Hláška u ukázky teď radí
+  zkontrolovat běhy „Ukázka na GitHub Pages“, ne „Zpracování obsahu“ webu.
+- **Změna** Délka plánu dnů hry (14 dní) a minimum týdenní kontroly (7 dní) vycházejí z jednoho týdenního intervalu běhů,
+  test hlídá, že týdenní běhy minimum vždy drží a vynechaný běh kontrola ohlásí, dokud plán ještě sahá dopředu.
+- **Změna** „Zpracování obsahu“ v návodu pro nový web běží samo každou neděli (dřív v pondělí), den před týdenní kontrolou
+  jako ukázka enginu: vynechaný běh kontrola ohlásí hned druhý den, dokud plán hry sahá ještě 6 dní dopředu.
+- **Nové** Týdenní kontrola hlídá aktivitu enginu: GitHub ve veřejném repu po 60 dnech bez aktivity vypne plánované běhy
+  (ukázka na Pages, zkušební běh). Od 46 dní bez commitu `[engine-necinny]`, vypnuté workflow `[planovane-behy-vypnute]`.
+
 ## 2026-11-30
 
 - **Změna** Snímky pro instalaci aplikace: na start Chrome se čeká 60 s (dřív 10 s, na GitHubu nestačilo), chyba uvede

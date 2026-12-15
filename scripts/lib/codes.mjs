@@ -149,6 +149,8 @@ export const CODES = {
   'plan-hry-dochazi': { level: 'health', text: 'plán dnů hry Detail dne na webu brzy dojde' },
   'plan-hry-chybi': { level: 'health', text: 'hra Detail dne na webu nemá plán dnů' },
   'rozbory-hry-velke': { level: 'health', text: 'uložené rozbory obrázků hry Detail dne jsou velké' },
+  'engine-necinny': { level: 'health', text: 'engine dlouho bez commitu: GitHub brzy vypne jeho plánované běhy' },
+  'planovane-behy-vypnute': { level: 'health', text: 'GitHub vypnul plánované běhy enginu (60 dní bez aktivity)' },
 };
 
 const CODE_RE = /\[([a-z0-9-]+)\]/g;
