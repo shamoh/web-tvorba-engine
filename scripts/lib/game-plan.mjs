@@ -6,9 +6,9 @@
 //                                 for a new or changed picture or other settings of the analysis
 // A year once over never changes again (its file stays as it is); this year's file grows day by day. Every full run of the
 // pipeline (scripts/process-images.mjs) extends the plan: the days up to tomorrow stay as they are, the next two weeks are planned
-// again from the works on the site now. The build puts this year and the year before into the data of the page
-// (src/pages/_detail-dne/data.json.ts); every older year is its own file on the site, read when a player opens one of its days
-// (src/pages/_detail-dne/plan/[year].json.ts).
+// again from the works on the site now. The build puts the days since last year (also the planned ones of the next) into the data
+// of the page (src/pages/_detail-dne/data.json.ts); every older year is its own file on the site, read when a player opens one of
+// its days (src/pages/_detail-dne/plan/[year].json.ts).
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { colourProfile } from './affinity.mjs';
@@ -100,16 +100,16 @@ export async function writePlan(siteDir, plan, epoch = GAME_EPOCH) {
 }
 
 /**
- * What the page gets of the plan of `siteDir` in `thisYear`: `days` of this year and the one before (planYearsShown) and
+ * What the page gets of the plan of `siteDir` in `thisYear`: `days` since the year before, all planned (planYearsShown), and
  * `archive` = the older years with a plan file, each the file /detail-dne/plan/<year>.json of the site.
  */
 export async function sitePlan(siteDir, thisYear) {
-  const shown = planYearsShown(thisYear);
   const years = await planYears(siteDir);
+  const shown = planYearsShown(years, thisYear);
   const days = {};
-  for (const year of years.filter((y) => shown.includes(y))) Object.assign(days, await readPlanYear(siteDir, year));
+  for (const year of shown) Object.assign(days, await readPlanYear(siteDir, year));
 
-  return { days, archive: years.filter((y) => y < shown[0]) };
+  return { days, archive: years.filter((year) => !shown.includes(year)) };
 }
 
 /**

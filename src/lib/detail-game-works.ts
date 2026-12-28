@@ -37,7 +37,7 @@ export function gameWorks() {
 
 let pageData: Promise<any> | null = null;
 /**
- * The data of the page /detail-dne/ (gameData: works, prepared answers, the plan of this year and the one before), made once per
+ * The data of the page /detail-dne/ (gameData: works, prepared answers, the plan since the year before), made once per
  * build: the page's data.json and the home page's dnes.json (scripts/lib/detail-teaser.mjs) both read it.
  */
 export function gamePageData(): Promise<any> {

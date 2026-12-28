@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { GAME_EPOCH, gameDate, gameDay } from './detail-game.mjs';
 import { DETAILS_FILE, PLAN_DIR, SKIPS_FILE, planBuildYear, planYears, pragueDate, readPlan, readPlanYear, readSkips, sitePlan, skipsText, writePlan } from './game-plan.mjs';
+import { evaluateGamePlan } from './health.mjs';
 
 const tempDir = () => fs.mkdtemp(path.join(os.tmpdir(), 'pavla-plan-'));
 const day = (date) => ({ date, easy: { targetId: 'a', detail: 1, crop: {}, optionIds: ['a'], look: 'clear' } });
@@ -40,6 +42,20 @@ test('sitePlan: this year and the one before for the page, older years as the ar
   assert.deepEqual(await sitePlan(dir, 2029), { days: { 426: day('2028-01-01'), 792: day('2029-01-01') }, archive: [2026, 2027] });
   assert.deepEqual((await sitePlan(dir, 2027)).archive, []);
   assert.deepEqual(await sitePlan(await tempDir(), 2027), { days: {}, archive: [] });
+  await fs.rm(dir, { recursive: true, force: true });
+});
+
+test('sitePlan: at the turn of the year the planned days of the next year are on the site too, enough for the health check', async () => {
+  const dir = await tempDir();
+  // the plan as the run of 2026-12-27 left it: two weeks ahead, into 2027
+  const lastDay = gameDay('2027-01-10', GAME_EPOCH);
+  const days = Object.fromEntries(Array.from({ length: lastDay + 1 }, (_, d) => [d, day(gameDate(d, GAME_EPOCH))]));
+  await writePlan(dir, { details: {}, days });
+  const plan = await sitePlan(dir, 2026);
+  assert.deepEqual(plan, { days, archive: [] });
+  const health = evaluateGamePlan({ epoch: GAME_EPOCH, plan }, { now: new Date('2026-12-28T12:00:00Z') });
+  assert.equal(health.ok, true, health.message);
+  assert.match(health.message, /2027-01-10/);
   await fs.rm(dir, { recursive: true, force: true });
 });
 

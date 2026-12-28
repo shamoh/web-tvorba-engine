@@ -25,6 +25,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { CONTENT_UPDATE_BRANCH } from './lib/binary.mjs';
 import { evaluateEngineVersions, latestSafeVersion, tagCommits, usedVersion } from './lib/engine-version.mjs';
+import { lastPlannedDay, latestPlanYearFile } from './lib/detail-game.mjs';
 import { featuresOf } from './lib/features.mjs';
 import { readSiteConfig, siteDirectory } from './lib/site-dir.mjs';
 import { siteAddress } from './lib/site-url.mjs';
@@ -153,8 +154,31 @@ const translations = process.env.CONTENT_DIR
   : evaluateUntranslatedTags(null);
 
 /**
+ * The last day of the plan of the game on main of the repository of the site (null = no plan there; undefined = it could not be
+ * read, the check then only gives its general advice).
+ */
+async function repositoryPlanLastDay(epoch) {
+  try {
+    const listing = await api(`/repos/${SITE_REPO}/contents/game/detail-dne?ref=main`);
+    if (listing.status === 404) return null;
+    if (!listing.ok) throw await failure(listing);
+    const latest = latestPlanYearFile(await listing.json());
+    if (!latest) return null;
+    const res = await fetch(latest.download_url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    return lastPlannedDay(await res.json(), epoch);
+  } catch (e) {
+    console.log(`! the plan of the game in ${SITE_REPO} could not be read: ${e.message}`);
+
+    return undefined;
+  }
+}
+
+/**
  * The checks of a deployed site at `siteUrl` (in this order in the report): images, page texts, inline scripts, plan of the game.
- * `gamePlanFix`: what to look at when its plan of the game ends soon (evaluateGamePlan; default: the content runs of the site).
+ * `gamePlanFix`: what to look at when its plan of the game ends soon (evaluateGamePlan). Without it (the site itself) a short plan
+ * is compared with the one in the repository of the site: the content runs, or the deploy.
  */
 async function deployedSiteChecks(siteUrl, { gamePlanFix } = {}) {
   // Every image the pages of the deployed site refer to exists (a deploy without images, a pipeline that removed some).
@@ -175,7 +199,11 @@ async function deployedSiteChecks(siteUrl, { gamePlanFix } = {}) {
     const res = await fetch(siteAddress(siteUrl, 'detail-dne/data.json'));
     if (res.status === 404) return evaluateGamePlan(null);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return evaluateGamePlan(await res.json(), { siteRepo: SITE_REPO, fix: gamePlanFix });
+    const game = await res.json();
+    const check = evaluateGamePlan(game, { siteRepo: SITE_REPO, fix: gamePlanFix });
+    if (check.ok || gamePlanFix) return check;
+
+    return evaluateGamePlan(game, { siteRepo: SITE_REPO, repoLast: await repositoryPlanLastDay(game.epoch) });
   });
 
   return [siteImages, pageTexts, inlineScripts, gamePlan];

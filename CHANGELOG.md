@@ -10,6 +10,13 @@ Značky: **Nové** = nová vlastnost, **Změna** = jinak než dřív, **Konec** 
 
 ---
 
+## 2026-12-28
+
+- **Změna** Hra Detail dne na přelomu roku: na web jdou i naplánované dny příštího roku. Dřív je build do konce prosince
+  vynechal, týdenní kontrola proto hlásila `plan-hry-dochazi` a od 1. ledna by hra do dalšího nasazení počítala dny postaru.
+- **Změna** Hlášky týdenní kontroly `plan-hry-dochazi` a `plan-hry-chybi` rozliší, kde plán hry chybí: krátký už v repu webu
+  (zkontrolovat „Zpracování obsahu“), nebo v repu v pořádku a jen se nedostal na web (zkontrolovat „Deploy na GitHub Pages“).
+
 ## 2026-12-15
 
 - **Změna** Ukázka na GitHub Pages se staví i každou neděli (dřív jen při pushi do `main` a ručně): její plán dnů hry

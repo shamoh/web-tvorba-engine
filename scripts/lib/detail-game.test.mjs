@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   analyzePixels, applyGuess, archiveDays, gameDiagnostics, diagnosticsText, monthGroups, unplayedDays, daysWord, dayFromParam, dayMarks, gameDate, keptPuzzle, roundPuzzle, chooseDecoys, confusingCrops, dailyPuzzles, drawPixels, dropsFor, effectSettings, effectStrength, effectStyle, waveRipple, frameSource, gameLevels, inZone, prepareLevel, puzzleForLevel, finishRound, archiveRoom, archiveRoomTitle, cappedText, magicWord, tapBurst, groupDigits, rankForms, gameRanks, statsTitle, rulesHtml, rulesMine, LOOK_COUNTS, ARCHIVE_DAYS_A_DAY, archiveCap, optionHtml, withoutMotion, stageFit, MIN_STAGE, SCREEN_GAP, gameDay, gameFrame, gameHash, gameHint, gameRandom, gameRank, gameShareText, gameShuffle, gameLooks, dropsWord, lookForDay, techniqueFamily, lookKey, representativeSample, windowHtml,
   collectionHtml, gameCollection, simulatedRounds,
-  PLAN_DETAIL_GAP, PLAN_HORIZON, PLAN_MAX_DETAILS, PLAN_WORK_GAP, extendPlan, planDay, planDetailOf, planDetails, planDaysByYear, planDetailsText, planUsage, planYearOf, planYearText, planYearsShown, plannedPuzzles, mergePlanDays, pragueDate, gameDiagnostics as diagnosticsOf,
+  PLAN_DETAIL_GAP, PLAN_HORIZON, PLAN_MAX_DETAILS, PLAN_WORK_GAP, extendPlan, planDay, planDetailOf, planDetails, planDaysByYear, planDetailsText, planUsage, planYearOf, planYearText, planYearsShown, latestPlanYearFile, lastPlannedDay, plannedPuzzles, mergePlanDays, pragueDate, gameDiagnostics as diagnosticsOf,
   lookalikeDistance, newProgress, newRound, paletteDistance, rankLookalikes, regionDetail, regionEdges, regionPalette, rgbToLab, winTitle,
   PLACE_OVERLAP, GAME_CANDIDATES, candidatePool, nextStepsHtml, perfectDay, PERFECT_DAY_TEXT, roundKey, roundOrder, yearDay, dayId, dayLabel, dayOfId, PLAN_FILE_VERSION, planYearDays,
 } from './detail-game.mjs';
@@ -1138,15 +1138,28 @@ test('planYearText and planDetailsText: valid JSON, one line per day / per work,
   assert.equal(details.split('\n').filter((l) => /^    "w\d+": \[/.test(l)).length, 12);
 });
 
-test('the plan by years: the year of a day, the days split by it, this year and the one before shown, an archive merged', () => {
+test('the plan by years: the year of a day, the days split by it, the years since the one before shown, an archive merged', () => {
   assert.equal(planYearOf(0, '2026-11-01'), 2026);
   assert.equal(planYearOf(61, '2026-11-01'), 2027, '1 Jan 2027');
   const days = { 0: { date: '2026-11-01' }, 60: { date: '2026-12-31' }, 61: { date: '2027-01-01' } };
   assert.deepEqual(planDaysByYear(days, '2026-11-01'), { 2026: { 0: days[0], 60: days[60] }, 2027: { 61: days[61] } });
-  assert.deepEqual(planYearsShown(2028), [2027, 2028]);
+  assert.deepEqual(planYearsShown([2026, 2027, 2028], 2028), [2027, 2028]);
+  assert.deepEqual(planYearsShown([2026, 2027, 2028, 2029], 2028), [2027, 2028, 2029], 'the next year already planned');
+  assert.deepEqual(planYearsShown([], 2028), []);
   const merged = mergePlanDays({ days: { 61: { date: '2027-01-01' } }, archive: [2026] }, { year: 2026, days: { 0: { date: '2026-11-01' }, 61: { date: 'not this' } } });
   assert.deepEqual(merged, { days: { 0: { date: '2026-11-01' }, 61: { date: '2027-01-01' } }, archive: [2026] }, 'the days already there stay');
   assert.equal(pragueDate(new Date('2026-12-31T23:30:00Z')), '2027-01-01');
+});
+
+test('latestPlanYearFile and lastPlannedDay: the end of the plan from the files of a repository', () => {
+  const files = ['2026.json', 'details.json', '2027.json', 'skips.json', 'analysis'].map((name) => ({ name }));
+  assert.equal(latestPlanYearFile(files).name, '2027.json');
+  assert.equal(latestPlanYearFile([{ name: 'details.json' }]), null);
+  const file = JSON.parse(planYearText(2027, { 61: { date: '2027-01-01' }, 70: { date: '2027-01-10' } }));
+  assert.equal(lastPlannedDay(file, '2026-11-01'), 70);
+  assert.equal(lastPlannedDay({ ...file, version: 0 }, '2026-11-01'), null, 'a version the game does not read');
+  assert.equal(lastPlannedDay({ ...file, days: {} }, '2026-11-01'), null);
+  assert.equal(lastPlannedDay(null, '2026-11-01'), null);
 });
 
 test('rulesMine: the player\'s drops, series, rank and the way to the next one by the headings of the rules', () => {

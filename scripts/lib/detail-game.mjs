@@ -1451,9 +1451,12 @@ export function planDaysByYear(days, epoch) {
   return years;
 }
 
-/** The years whose days go into the data of the page: this year and the one before; older ones are archive files. */
-export function planYearsShown(thisYear) {
-  return [thisYear - 1, thisYear];
+/**
+ * The years of the plan (`years`) whose days go into the data of the page: the year before `thisYear` and every later one (in the
+ * last two weeks of a year the plan already reaches into the next one); older ones are archive files.
+ */
+export function planYearsShown(years, thisYear) {
+  return years.filter((year) => year >= thisYear - 1);
 }
 
 /** One line per key of `object`, keys sorted by `order`, as the plan files write them (git shows a change line by line). */
@@ -1476,6 +1479,18 @@ export function planYearText(year, days) {
 /** The days of the game of a plan file (its `days` by dayId, planYearText); a key that is none is left out. */
 export function planYearDays(days, epoch) {
   return Object.fromEntries(Object.entries(days ?? {}).map(([id, entry]) => [dayOfId(id, epoch), entry]).filter(([day]) => day !== null).map(([day, entry]) => [String(day), entry]));
+}
+
+/** The file of the latest year of the plan among `files` (each with its `name`, as GitHub lists a folder), null without any. */
+export function latestPlanYearFile(files) {
+  return files.filter((file) => /^\d{4}\.json$/.test(file.name)).sort((a, b) => Number(b.name.slice(0, 4)) - Number(a.name.slice(0, 4)))[0] ?? null;
+}
+
+/** The last day of the game planned in a plan file (planYearText, parsed), null without one or in a version the game does not read. */
+export function lastPlannedDay(file, epoch) {
+  const days = file?.version === PLAN_FILE_VERSION ? Object.keys(planYearDays(file.days, epoch)).map(Number) : [];
+
+  return days.length ? Math.max(...days) : null;
 }
 
 /** The text of the file of the details of the works: `{ version, details }`, one line per work, by id. */

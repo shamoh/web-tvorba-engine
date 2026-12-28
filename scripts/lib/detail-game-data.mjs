@@ -115,7 +115,7 @@ export async function prepareGame(works, dataRoot, levels = gameLevels(), picks 
 /**
  * The data file of the page /detail-dne/: the first day of the game, the address of the site (for sharing), the works the page can
  * show (`works`: what a thumbnail, a hint and the card of the end need, with the address of their page), the prepared answers of
- * every level (the days the plan does not have) and the plan (`plan`: `days` of this year and the one before, day → level →
+ * every level (the days the plan does not have) and the plan (`plan`: `days` since the year before, day → level →
  * puzzle, and `archive` = the older years, each a file of its own, archiveData; sitePlan of scripts/lib/game-plan.mjs). Only works in
  * some answer, among its thumbnails or in the shown days go in; a work nothing refers to would only make the file bigger.
  */

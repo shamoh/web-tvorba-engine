@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   DEMO_LABEL, DRY_RUNS, ENGINE_IDLE_WARN_DAYS, SCHEDULE_IDLE_DAYS, demoGamePlanFix, evaluateEngineActivity, GAME_ANALYSIS_LIMITS, GAME_PLAN_MIN_DAYS, MINUTE_LIMITS, SIZE_LIMITS, evaluateCheckToken, evaluateDeploy, evaluateGameAnalyses, evaluateGamePlan, evaluateMinutes, evaluatePullRequest, evaluateRuns, evaluateSettings, evaluateSizes, evaluateToken, evaluateUnknownAttributes, evaluateUnknownTechniques, evaluateUntranslatedTags, formatReport, httpFailure, labelledCheck, parseExpiration, permissionsText,
 } from './health.mjs';
-import { PLAN_HORIZON, PLAN_RUN_INTERVAL } from './detail-game.mjs';
+import { PLAN_HORIZON, PLAN_RUN_INTERVAL, gameDate } from './detail-game.mjs';
 
 // The repository of the site is named by site.repository of site.config.yaml; the exact texts for one repository.
 const SITE_REPO = 'shamoh/pavla';
@@ -370,6 +370,41 @@ test('evaluateGamePlan: the plan of the game on the site reaches a week ahead; n
   assert.match(demo.message, /„Ukázka na GitHub Pages“ v repu web-tvorba-engine/);
   assert.doesNotMatch(demo.message, /Zpracování obsahu|Obsah: aktualizace/);
   assert.match(evaluateGamePlan({ epoch: '2026-11-01', plan: { days: {} } }, { now, fix: demoGamePlanFix() }).message, /„Ukázka na GitHub Pages“ v repu enginu/);
+});
+
+test('evaluateGamePlan: a short plan of the site tells whether it ends in the repository too or only did not get to the site', () => {
+  const now = new Date('2026-12-28T10:00:00Z'); // day 57 since 2026-11-01
+  const game = (last) => ({ epoch: '2026-11-01', plan: { days: Object.fromEntries(Array.from({ length: last + 1 }, (_, d) => [d, {}])) } });
+  const siteRepo = 'shamoh/kacka';
+  const first = (check) => check.message.split('\n')[0];
+  const unknown = evaluateGamePlan(game(60), { now, siteRepo });
+
+  // the plan of main is long enough: the content runs are fine, the deploy or the build is to look at
+  const notDeployed = evaluateGamePlan(game(60), { now, siteRepo, repoLast: 70 });
+  assert.equal(notDeployed.ok, false);
+  assert.equal(first(notDeployed), first(unknown), 'the same problem, the same first line with its code');
+  assert.match(notDeployed.message, /V repu kacka \(main\) plán sahá do 2027-01-10, jen se nedostal na web/);
+  assert.match(notDeployed.message, /„Deploy na GitHub Pages“/);
+  assert.doesNotMatch(notDeployed.message, /Zpracování obsahu/);
+
+  // the plan of main is short too (also when a little longer than the one of the site): the content runs
+  for (const repoLast of [60, 57 + GAME_PLAN_MIN_DAYS - 1]) {
+    const short = evaluateGamePlan(game(60), { now, siteRepo, repoLast });
+    assert.match(short.message, new RegExp(`Krátký je už v repu kacka \\(main, do ${gameDate(repoLast, '2026-11-01')}\\)`));
+    assert.match(short.message, /„Zpracování obsahu“/);
+    assert.doesNotMatch(short.message, /Deploy na GitHub Pages/);
+  }
+  assert.match(evaluateGamePlan(game(60), { now, siteRepo, repoLast: 57 + GAME_PLAN_MIN_DAYS }).message, /nedostal na web/, 'just long enough');
+  assert.match(evaluateGamePlan(game(60), { now, siteRepo, repoLast: null }).message, /Plán chybí i v repu kacka \(main\)\. .*„Zpracování obsahu“/);
+
+  // a site without any plan says the same
+  const none = evaluateGamePlan({ epoch: '2026-11-01' }, { now, siteRepo, repoLast: 70 });
+  assert.match(first(none), /\[plan-hry-chybi\]$/);
+  assert.match(none.message, /nedostal na web/);
+
+  // not read: the advice as before; a plan of the site long enough is fine whatever the repository has
+  assert.match(unknown.message, /archiv\. Zkontroluj poslední běhy „Zpracování obsahu“/);
+  assert.equal(evaluateGamePlan(game(70), { now, siteRepo, repoLast: null }).ok, true);
 });
 
 test('GAME_PLAN_MIN_DAYS: weekly runs keep the plan above it, one missed run is reported while days are still left', () => {

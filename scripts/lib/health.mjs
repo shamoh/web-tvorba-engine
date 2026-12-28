@@ -175,6 +175,10 @@ GitHub ve veřejném repu po ${SCHEDULE_IDLE_DAYS} dnech bez aktivity vypne plá
 export const siteGamePlanFix = (siteRepo) =>
   `Zkontroluj poslední běhy „Zpracování obsahu“ (běží i každou neděli samo) a pull request „Obsah: aktualizace“ v repu ${shortRepo(siteRepo)}.`;
 
+/** What to look at when the plan in the repository of a site is long enough and only the deployed site has a short one. */
+export const siteGamePlanDeployFix = (siteRepo) =>
+  `Zkontroluj v repu ${shortRepo(siteRepo)} poslední běh „Deploy na GitHub Pages“ (Run workflow web nasadí znovu). Když prošel z posledního commitu, dny vynechal build enginu (sitePlan).`;
+
 /** The same for the test site of the engine (check-health.mjs --demo-url): its plan is extended by each build of demo-pages.yml. */
 export const demoGamePlanFix = (engineRepo) =>
   `Ukázka se staví při pushi do main a každou neděli: zkontroluj poslední běhy „Ukázka na GitHub Pages“ v repu ${engineRepo ? engineRepo.split('/').pop() : 'enginu'} (Run workflow ji postaví hned).`;
@@ -184,22 +188,34 @@ export const demoGamePlanFix = (engineRepo) =>
  * game. Not ok when it has no planned day, or the last one is less than `minDays` after today (in Prague): every build of the
  * data extends the plan two weeks ahead (the content runs of a site and the test site of the engine every Sunday), so
  * a plan that ends soon means those runs stopped (or their pull requests do not merge); `fix` says what to look at
- * (default `siteGamePlanFix`). Without a plan the game still goes on, computing the days as before, but new works reshuffle
+ * (default `siteGamePlanFix`). `repoLast` = the last day of the plan on main of the repository of the site (lastPlannedDay; null =
+ * no plan there, undefined = not read, then only `fix`): long enough there = the content runs are fine and the plan only did not
+ * get to the site (siteGamePlanDeployFix), otherwise the plan is short in the repository already (`fix`). Without a plan the game still goes on, computing the days as before, but new works reshuffle
  * its archive.
  */
-export function evaluateGamePlan(game, { now = new Date(), minDays = GAME_PLAN_MIN_DAYS, siteRepo, fix = siteGamePlanFix(siteRepo) } = {}) {
+export function evaluateGamePlan(game, { now = new Date(), minDays = GAME_PLAN_MIN_DAYS, siteRepo, fix = siteGamePlanFix(siteRepo), repoLast } = {}) {
   if (game === null) return { ok: true, message: 'Plán hry Detail dne nebyl zkontrolován (web hru nemá).' };
+  const today = gameDay(pragueDate(now), game.epoch);
+  const advice = () => {
+    const repo = `repu ${shortRepo(siteRepo)}`;
+    if (repoLast === undefined) return fix;
+    if (repoLast === null) return `Plán chybí i v ${repo} (main). ${fix}`;
+    const repoUntil = gameDate(repoLast, game.epoch);
+    if (repoLast - today < minDays) return `Krátký je už v ${repo} (main, do ${repoUntil}). ${fix}`;
+
+    return `V ${repo} (main) plán sahá do ${repoUntil}, jen se nedostal na web. ${siteGamePlanDeployFix(siteRepo)}`;
+  };
   const days = Object.keys(game.plan?.days ?? {}).map(Number);
   if (!days.length) {
     return { ok: false, message: `Hra Detail dne na webu nemá plán dnů: hádanky počítá postaru a nové obrazy přeskládají její archiv. [plan-hry-chybi]
-${fix}` };
+${advice()}` };
   }
   const last = Math.max(...days);
-  const ahead = last - gameDay(pragueDate(now), game.epoch);
+  const ahead = last - today;
   const until = gameDate(last, game.epoch);
   if (ahead < minDays) {
     return { ok: false, message: `Plán dnů hry Detail dne na webu sahá jen do ${until} (ještě ${Math.max(0, ahead)} dní, má aspoň ${minDays}). [plan-hry-dochazi]
-Pak hra počítá dny postaru a nové obrazy přeskládají její archiv. ${fix}` };
+Pak hra počítá dny postaru a nové obrazy přeskládají její archiv. ${advice()}` };
   }
   return { ok: true, message: `Plán dnů hry Detail dne sahá do ${until} (ještě ${ahead} dní).` };
 }

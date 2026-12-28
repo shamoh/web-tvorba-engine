@@ -681,7 +681,7 @@ stránka je `src/pages/_detail-dne/index.astro`, hra v prohlížeči `src/lib/de
 - **Data při sestavení webu:** `/detail-dne/data.json` (`src/pages/_detail-dne/data.json.ts`) rozebere nejmenší JPEG každého díla
   (`prepareGame`, `scripts/lib/detail-game-data.mjs`, sharp) a uloží odpovědi všech úrovní s falešnými náhledy a jen ta díla, na která
   něco odkazuje (`gameData`: název, technika · rozměr, rok, kolekce, zkrácený text, adresa, složka obrázků, šířky, poměr stran).
-  Build tím trvá asi o 12 s déle, soubor má kolem 200 kB (zabalený kolem 45 kB). Navíc dny z plánu letošního a loňského roku
+  Build tím trvá asi o 12 s déle, soubor má kolem 200 kB (zabalený kolem 45 kB). Navíc dny z plánu od loňského roku dál
   (`plan.days`, kolem 0,7 kB na den, nejvýš asi 520 kB za dva roky; starší roky v `plan.archive`, viz *Plán dnů*) a díla,
   na která tyto dny odkazují. Den, který plán nemá, si stránka spočítá sama
   (`dailyPuzzles`), takže hra jede dál i bez nového sestavení webu.
@@ -802,8 +802,8 @@ stránka je `src/pages/_detail-dne/index.astro`, hra v prohlížeči `src/lib/de
     nepoužitý první; rok `PLAN_DETAIL_GAP` platí, dokud má dílo jiný). Simulace roku s 85 díly (2026-11): dílo se vrací zhruba po
     25 dnech, stejný detail do roka u 19 % hádanek, skoro jen v lehké úrovni (365 hádanek ročně, na dílech jen asi 270 míst; vydrží
     rok, až děl přibude asi o třetinu).
-  - **Na webu** (`sitePlan`, `planYearsShown`): `data.json` dostane dny letošního a loňského roku (rok sestavení v Praze,
-    `planBuildYear`) a v `plan.archive` seznam starších let; každý starší rok je soubor `/detail-dne/plan/<rok>.json`
+  - **Na webu** (`sitePlan`, `planYearsShown`): `data.json` dostane všechny naplánované dny od loňského roku dál (rok sestavení
+    v Praze, `planBuildYear`; koncem prosince tedy i první dny příštího roku) a v `plan.archive` seznam starších let; každý starší rok je soubor `/detail-dne/plan/<rok>.json`
     (`src/pages/_detail-dne/plan/[year].json.ts`, `archiveData`: `{ year, days, works }`, dny stejně jako v `data.json` a díla, na
     která odkazují). Formát je pro letošek i archiv stejný, takže skončený rok se jen přestěhuje do svého souboru.
   - **Ve hře** (`plannedPuzzles`): den z plánu, úroveň s dílem, které už na webu není, nebo bez plánu = spočítaná postaru. Den
@@ -2778,9 +2778,11 @@ nepovinný), `CHECK_TOKEN` (spotřeba minut Actions a nastavení rep, nepovinný
   `kontrolni-token-nedostupny`, `kontrolni-token-vyprsi`). Token je nepovinný: bez něj je to jen informace, kontrola neselže.
 - že plán dnů hry Detail dne na nasazeném webu (`/detail-dne/data.json`, `plan.days`) sahá aspoň 7 dní dopředu
   (`evaluateGamePlan`, `GAME_PLAN_MIN_DAYS` = `PLAN_HORIZON` − `PLAN_RUN_INTERVAL`, tedy co z plánu zbude těsně před dalším
-  plánovaným během; den v Praze): pipeline ho každou neděli prodlouží na 14 dní, kratší plán znamená, že
-  „Zpracování obsahu“ neběží nebo se jeho pull requesty neslučují (`plan-hry-dochazi`); web bez plánu `plan-hry-chybi`, web bez
-  hry (404) se nekontroluje. Ukázce enginu (`--demo-url`) plán prodlouží každé sestavení „Ukázky na GitHub Pages“ (i každou
+  plánovaným během; den v Praze): pipeline ho každou neděli prodlouží na 14 dní. Kratší plán = `plan-hry-dochazi`, web bez
+  plánu `plan-hry-chybi`, web bez hry (404) se nekontroluje. Hláška porovná web s plánem v `main` repa webu (nejnovější
+  `game/detail-dne/<rok>.json`, `latestPlanYearFile`, `lastPlannedDay`) a podle toho poradí: krátký nebo žádný i tam =
+  „Zpracování obsahu“ neběží nebo se jeho pull requesty neslučují (`siteGamePlanFix`); tam dost dlouhý = jen se nedostal na web,
+  zkontrolovat „Deploy na GitHub Pages“ (`siteGamePlanDeployFix`). Když se repo nepodaří přečíst, zůstane obecná rada. Ukázce enginu (`--demo-url`) plán prodlouží každé sestavení „Ukázky na GitHub Pages“ (i každou
   neděli), hláška proto radí zkontrolovat její běhy (`demoGamePlanFix`), ne „Zpracování obsahu“ webu.
 - verze enginu (`evaluateEngineVersions`, `scripts/lib/engine-version.mjs`): workflow repa webu a obsahového repa mají
   stejnou verzi a je to nejnovější bezpečná; repo pozadu smí na svůj pull request `engine/update` čekat
